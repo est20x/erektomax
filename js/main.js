@@ -52,7 +52,7 @@ function loadMetaPixel() {
   script.async = true;
   script.src = "https://connect.facebook.net/en_US/fbevents.js";
   document.head.appendChild(script);
-  fbq("init", META_PIXEL_ID);
+  fbq("init", 29631019486514652);
   fbq("track", "PageView");
 }
 
