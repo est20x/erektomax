@@ -16,28 +16,10 @@ function fillProductData() {
   }
 }
 
-/* ---------- 2. Cookies, analityka i Meta Pixel ---------- */
-const CONSENT_KEY = "cookie-consent"; // '1' = zgoda, '0' = odmowa
-const cookieBanner = $("cookie-banner");
+/* ---------- 2. Analityka i Meta Pixel (ładuje się od razu) ---------- */
 window.dataLayer = window.dataLayer || [];
-let trackingAllowed = false;
 
-function readConsent() {
-  try {
-    return localStorage.getItem(CONSENT_KEY);
-  } catch {
-    return null;
-  }
-}
-function saveConsent(value) {
-  try {
-    localStorage.setItem(CONSENT_KEY, value);
-  } catch {
-    /* tryb prywatny */
-  }
-}
-
-// Standardowy kod Meta Pixel (fbevents.js), uruchamiany po zgodzie
+// Standardowy kod Meta Pixel (fbevents.js)
 function loadMetaPixel() {
   if (window.fbq) return;
   const fbq = (window.fbq = function () {
@@ -52,33 +34,12 @@ function loadMetaPixel() {
   script.async = true;
   script.src = "https://connect.facebook.net/en_US/fbevents.js";
   document.head.appendChild(script);
-  fbq("init", 1156320353774924);
+  fbq("init", "1156320353774924");
   fbq("track", "PageView");
 }
 
 function trackEvent(name) {
-  if (trackingAllowed) window.dataLayer.push({ event: name });
-}
-
-function enableTracking() {
-  trackingAllowed = true;
-  loadMetaPixel();
-  trackEvent("page_view");
-}
-
-function initCookies() {
-  const consent = readConsent();
-  if (consent === "1") enableTracking();
-  if (consent === null) cookieBanner.classList.add("is-open");
-
-  cookieBanner.addEventListener("click", (e) => {
-    const choice = e.target.dataset.consent;
-    if (choice === undefined) return;
-    saveConsent(choice);
-    cookieBanner.classList.remove("is-open");
-    if (choice === "1") enableTracking();
-  });
-  $("cookie-settings").addEventListener("click", () => cookieBanner.classList.add("is-open"));
+  window.dataLayer.push({ event: name });
 }
 
 /* ---------- 3. Maska telefonu: +48 000 000 000 ---------- */
@@ -135,18 +96,27 @@ async function handleSubmit(event) {
   $("submit-btn").disabled = true;
   $("form-result").innerHTML = "";
 
+  // Najpierw wysyłka zgłoszenia — błąd tylko tutaj pokazuje komunikat o błędzie
   try {
     await sendLead(buildPayload());
-    leadForm.innerHTML =
-      '<div class="form-message is-success">Dziękujemy! Otrzymaliśmy Twoje zgłoszenie. Skontaktujemy się z Tobą w sprawie zamówienia</div>';
-    trackEvent("lead_success");
-    if (window.fbq) fbq("track", "Lead"); // zdarzenie Lead w Meta Pixel
   } catch {
     $("form-result").innerHTML =
       '<div class="form-message is-error">Nie udało się wysłać formularza. Spróbuj ponownie</div>';
     isSubmitting = false;
     $("submit-btn").disabled = false;
+    return;
   }
+
+  // Zgłoszenie wysłane — śledzenie nie może już zepsuć wyniku
+  try {
+    if (window.fbq) fbq("track", "Lead"); // zdarzenie Lead w Meta Pixel
+    trackEvent("lead_success");
+  } catch (err) {
+    console.error("Tracking error:", err);
+  }
+
+  leadForm.innerHTML =
+    '<div class="form-message is-success">Dziękujemy! Otrzymaliśmy Twoje zgłoszenie. Skontaktujemy się z Tobą w sprawie zamówienia</div>';
 }
 
 /* ---------- 5. Dolny przycisk na mobile (chowa się przy formularzu) ---------- */
@@ -247,9 +217,10 @@ function initScrollReveal() {
 }
 
 /* ---------- Start ---------- */
+loadMetaPixel();
+trackEvent("page_view");
 fillProductData();
 renderReviews();
-initCookies();
 initStickyCta();
 initLegalDocs();
 initScrollReveal();
